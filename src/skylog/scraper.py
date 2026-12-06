@@ -5,8 +5,8 @@ numbers into numbers, raw JSON saved with the time you fetched it.
 
 ## Objectives:
 
-1. Learn UV and python based project structure and what each file does
-2. Understand .toml, and venv concepts
+1. Learn UV and python based project structure and what each file does [Done]
+2. Understand .toml, and venv concepts [Done]
 3. How to work with relative paths in python
 """
 
@@ -14,7 +14,21 @@ from typing import Any
 from skylog.options import *
 import requests
 import json
-from tenacity import retry, stop_after_attempt, stop_after_delay, wait_exponential
+from tenacity import retry, stop_after_attempt, stop_after_delay, wait_exponential, retry_if_exception
+
+def retry_caller(exception: Exception) -> bool :
+    ## We do not want to retry on status_code = 401, or 400
+    if isinstance(exception, requests.exceptions.HTTPError) :
+        if exception.response.status_code in (400, 401) :
+            return False
+
+        return True
+
+    ## We want to retry on transient connection errors
+    if isinstance(exception, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)) :
+        return True
+
+    return False
 
 ## SAVE JPL DATA INTO AN OUTPUT FILE ##
 def saveJPLData(data: dict[str, Any]) -> bool:
@@ -28,46 +42,37 @@ def saveJPLData(data: dict[str, Any]) -> bool:
 
     except OSError as e :
         print(f"Error in file operation, error : {e}")
-        return False    
+        return False
 
 ## GET JPL DATA VIA REQUESTS() LIBRARY ##
 @retry(stop=stop_after_attempt(3) | stop_after_delay(JPL_API_TIMEOUT),
-       wait=wait_exponential(min=JPL_API_MIN_WAIT, max=JPL_API_MAX_WAIT, multiplier=1))
+       wait=wait_exponential(min=JPL_API_MIN_WAIT, max=JPL_API_MAX_WAIT, multiplier=JPL_RETRY_EXP_MULTIPLIER),
+       retry=retry_if_exception(retry_caller),
+       reraise=True)
 def getJPLData() -> dict[str, Any]:
-    try :
-        response = requests.get(
-            JPL_API_URL_BASE, 
-            params=JPL_API_PARAMS,
-            timeout=JPL_API_TIMEOUT
-        )
+    response = requests.get(
+        JPL_API_URL_BASE, 
+        params=JPL_API_PARAMS,
+        timeout=JPL_API_TIMEOUT
+    )
 
-        ## Checking status, returns None if successful, raises HTTPError if unsuccessful
-        response.raise_for_status()
+    ## Checking status, returns None if successful, raises HTTPError if unsuccessful
+    response.raise_for_status()
 
-        ## Convert to json encoded data
-        response_json_data = response.json()
+    ## Convert to json encoded data
+    response_json_data = response.json()
 
-        return response_json_data
-
-    except requests.exceptions.RequestException as e :
-        print(f"API request failed, error : {e}")
-
-    except requests.exceptions.JSONDecodeError as e :
-        print(f"JSON Parsing has failed, error : {e}")
-
-    except requests.exceptions.HTTPError as e :
-        print(f"Response status code is bad for request, error : {e}")
-
-    except OSError as e :
-        print(f"Error in file operation, error : {e}")
+    return response_json_data
 
 ##  MAIN HERE  ##
 def main() :
-    print ("Hello, this is skylog")
-
-    data = getJPLData()
-    saveJPLData(data)
-  
+    
+    try:
+        data = getJPLData()
+        saveJPLData(data)
+    
+    except Exception as e :
+        print(e)
 
 if __name__ == "__main__" : 
     main()

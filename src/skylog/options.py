@@ -10,6 +10,7 @@ JPL_API_PARAMS = {
 JPL_API_TIMEOUT = 15
 JPL_API_MIN_WAIT = 2
 JPL_API_MAX_WAIT = 10
+JPL_RETRY_EXP_MULTIPLIER = 1
 
 SAVE_FILE_PATH = "/home/manas_tyagi/Workspace/skylog/output_data/jpl_data.json"
 JSON_INDENT = 4
