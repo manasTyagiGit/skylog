@@ -9,3 +9,6 @@ output_data/
 
 # Virtual environments
 .venv
+
+# Log related folder
+logs/
