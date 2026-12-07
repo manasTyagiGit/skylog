@@ -1,25 +1,28 @@
-"""
-Goal : A skylog package with clients for JPL Close-Approach, JPL Sentry, SILSO, SWPC and the Exoplanet Archive. One
-request at a time, a User-Agent with your email, retries with backoff, Pydantic models that turn JPL's string
-numbers into numbers, raw JSON saved with the time you fetched it.
-
-## Objectives:
-
-1. Learn UV and python based project structure and what each file does [Done]
-2. Understand .toml, and venv concepts [Done]
-3. How to work with relative paths in python
-"""
-
 from typing import Any
 from skylog.options import *
 import requests
 import json
-from tenacity import retry, stop_after_attempt, stop_after_delay, wait_exponential, retry_if_exception
+from tenacity import retry, stop_after_attempt, stop_after_delay, wait_exponential, retry_if_exception, \
+    before_log, after_log
+import logging
+from datetime import datetime
+
+EXEC_TIME = datetime.now()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    filename=f"{LOG_FILE_PATH}/log_{EXEC_TIME}.log"
+)
+
+LOGGER = logging.getLogger(__name__)
+
 
 def retry_caller(exception: Exception) -> bool :
     ## We do not want to retry on status_code = 401, or 400
     if isinstance(exception, requests.exceptions.HTTPError) :
         if exception.response.status_code in (400, 401) :
+            LOGGER.info("We have got a Error 400, or 401")
             return False
 
         return True
@@ -36,20 +39,24 @@ def saveJPLData(data: dict[str, Any]) -> bool:
         with open(SAVE_FILE_PATH, "w") as file :
             json.dump(data, file, indent=JSON_INDENT)
 
-        print(f"Data has been retrived and saved at file : {SAVE_FILE_PATH}")
-
+        LOGGER.info(f"Data has been retrived and saved at file : {SAVE_FILE_PATH}")
         return True
 
     except OSError as e :
-        print(f"Error in file operation, error : {e}")
+        LOGGER.error(f"Error in file operation for file path {SAVE_FILE_PATH}, error : {e}")
         return False
 
 ## GET JPL DATA VIA REQUESTS() LIBRARY ##
 @retry(stop=stop_after_attempt(3) | stop_after_delay(JPL_API_TIMEOUT),
        wait=wait_exponential(min=JPL_API_MIN_WAIT, max=JPL_API_MAX_WAIT, multiplier=JPL_RETRY_EXP_MULTIPLIER),
        retry=retry_if_exception(retry_caller),
-       reraise=True)
+       reraise=True,
+       before=before_log(LOGGER, logging.DEBUG),
+       after=after_log(LOGGER, logging.DEBUG))
 def getJPLData() -> dict[str, Any]:
+
+    LOGGER.info(f"Calling the API at :: {JPL_API_URL_BASE}")
+
     response = requests.get(
         JPL_API_URL_BASE, 
         params=JPL_API_PARAMS,
@@ -66,13 +73,14 @@ def getJPLData() -> dict[str, Any]:
 
 ##  MAIN HERE  ##
 def main() :
-    
+
     try:
         data = getJPLData()
         saveJPLData(data)
     
     except Exception as e :
-        print(e)
+        LOGGER.error(f"Some error occured :: {e}")
+        raise SystemExit(1)
 
 if __name__ == "__main__" : 
     main()
