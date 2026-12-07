@@ -1,2 +1,0 @@
-2026-12-07 22:13:49,491 [INFO] __main__: Calling the API at :: https://ssd-api.jpl.nasa.gov/cad.api
-2026-12-07 22:13:50,634 [INFO] __main__: Data has been retrived and saved at file : /home/manas_tyagi/Workspace/skylog/output_data/jpl_data.json
