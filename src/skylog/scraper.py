@@ -6,6 +6,8 @@ from tenacity import retry, stop_after_attempt, stop_after_delay, wait_exponenti
     before_log, after_log
 import logging
 from datetime import datetime
+from skylog.models.jpl_cad import CADModel
+from pydantic import ValidationError
 
 EXEC_TIME = datetime.now()
 
@@ -33,17 +35,29 @@ def retry_caller(exception: Exception) -> bool :
 
     return False
 
-## SAVE JPL DATA INTO AN OUTPUT FILE ##
-def saveJPLData(data: dict[str, Any]) -> bool:
+## SAVE RAW as-it-is JPL DATA INTO AN OUTPUT FILE ##
+def saveJPLRaw(data: dict[str, Any]) -> bool:
     try :
-        with open(SAVE_FILE_PATH, "w") as file :
+        with open(SAVE_FILE_PATH_RAW, "w") as file :
             json.dump(data, file, indent=JSON_INDENT)
 
-        LOGGER.info(f"Data has been retrived and saved at file : {SAVE_FILE_PATH}")
+        LOGGER.info(f"Data has been retrived and saved at file : {SAVE_FILE_PATH_RAW}")
         return True
 
     except OSError as e :
-        LOGGER.error(f"Error in file operation for file path {SAVE_FILE_PATH}, error : {e}")
+        LOGGER.error(f"Error in file operation for file path {SAVE_FILE_PATH_RAW}, error : {e}")
+        return False
+
+## Save Refined data of JPL to a refined folder -> file
+def saveJPLRefined(validated: CADModel) -> bool:
+    try:
+        with open(SAVE_FILE_PATH_REFINE, "w") as file :
+            json.dump(validated.model_dump(mode="json"), file, indent=JSON_INDENT)
+
+        LOGGER.info(f"Refined data has also been saved at path: {SAVE_FILE_PATH_REFINE}")
+        return True
+    except OSError as e:
+        LOGGER.error(f"Error in file operation for file path {SAVE_FILE_PATH_REFINE}, error : {e}")
         return False
 
 ## GET JPL DATA VIA REQUESTS() LIBRARY ##
@@ -76,8 +90,17 @@ def main() :
 
     try:
         data = getJPLData()
-        saveJPLData(data)
-    
+    # Save data into a raw folder as raw\
+        saveJPLRaw(data)
+
+    # Validate the date via the model
+        validated = CADModel.model_validate(data)        
+    # Save the transformed data through a validation model into refine\
+        saveJPLRefined(validated)
+
+    except ValidationError as e :
+        LOGGER.error(f"Some validation error occured in data due to pydantic : {e}")
+        
     except Exception as e :
         LOGGER.error(f"Some error occured :: {e}")
         raise SystemExit(1)

@@ -1,0 +1,17 @@
+{
+  "signature": {
+    "source": "NASA/JPL SBDB Close Approach Data API",
+    "version": "1.5"
+  },
+  "count": 1,
+  "total": 1,
+  "fields": [
+    "des", "orbit_id", "jd", "cd", "dist", "dist_min", "dist_max", "v_rel", "v_inf", "t_sigma_f", "h"
+  ],
+  "data": [
+    [
+      "2026 AB", "12", "2461384.5", "2026-Dec-09 12:00",
+      "0.023", "0.021", "0.025", "12.4", "11.1", "00:01", "24.5"
+    ]
+  ]
+}
